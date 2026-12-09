@@ -1507,7 +1507,7 @@ Each of these shipped broken once. They are cheap to reintroduce.
 ## The live camera layer
 
 Public CCTV, playing in the map, after `mt3d-plugin-livecam` in Mini Tokyo 3D
-(JAKAR-54, JAKAR-55). **798 cameras** from three sources that are *not*
+(JAKAR-54, JAKAR-55). **878 cameras** (refreshed 2026-12-09) from three sources that are *not*
 interchangeable — the difference is carried to the UI rather than smoothed over,
 and the last of them is filtered on a different rule entirely.
 
@@ -2081,9 +2081,10 @@ structural change. The rendering, config and filtering are what assume buses.
 
 **All four modes are live on the default boot path**, drawn at their own sizes,
 with a walk table that has been routed rather than estimated, and each mode now
-drawn as its own **Kapsul** body rather than a scaled box (JAKAR-49). **798
+drawn as its own **Kapsul** body rather than a scaled box (JAKAR-49). **878
 public cameras** sit on the network and play live in the card, or full width over
-the map — 658 on the streets (JAKAR-54) and 140 on the toll roads (JAKAR-55).
+the map — 738 on the streets (JAKAR-54) and 140 on the toll roads (JAKAR-55).
+The street set was refreshed on 2026-12-09; the toll set is still September's.
 
 **It is public, on two hosts, and it works on a phone.** Both send the same 640
 KB of artifacts (JAKAR-61), the layout is one column below 700px (JAKAR-62), and
@@ -2113,6 +2114,15 @@ typeface is Plus Jakarta Sans, the accent is Transjakarta's own signage blue,
 type sits on a seven-step scale where fifteen ad-hoc sizes used to be, and the
 controls are the size Google Maps makes them. The rider can also choose what the
 map underneath looks like — Warna, Pudar or Mono.
+
+**Everything the 2026-12-09 session changed**, so it is not re-derived:
+
+| | |
+| --- | --- |
+| Street cameras | Re-probed. The geolocated set moved host (`cctv-jsc.balitower.co.id` → `jakcctv.jakarta.go.id`); 694 placed, was 612. No poster on the new host |
+| Portal | Reads `/publik/data` page by page; 44 placed, was 46. Simpang Jl. Nurdin Raya (2 live) needs a row in `camera-places.json` |
+| Toll cameras | Not refreshed: `bpjt.pu.go.id` and `binamarga.pu.go.id` refused TCP from this machine. Retry `--source=cctv-tol` |
+| Total | 798 → **878** cameras, commit `6726906`, pushed to `main` |
 
 **Everything the 2026-10-01/03 sessions changed**, so it is not re-derived:
 
@@ -2225,7 +2235,7 @@ frames. That is **JAKAR-87**, the next performance question: Gedung 3D off fixes
 the tour but not Navigasi, so the levers to measure are Navigasi's pitch and
 what it streams, on a mid-range Android if one can be borrowed.
 
-Also open: **JAKAR-86** (a phone in landscape keeps desktop sizes), **JAKAR-88**
+Also open from 2026-12-09: place Simpang Jl. Nurdin Raya in `camera-places.json`, and retry the toll camera ingest. Also open: **JAKAR-86** (a phone in landscape keeps desktop sizes), **JAKAR-88**
 (the selection ring is a white oval across the road in Navigasi), and
 **JAKAR-85** (does *Jejak kendaraan* earn its row — an owner decision).
 

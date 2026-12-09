@@ -74,7 +74,7 @@ npm run build-data       # the older path: GTFS -> public/data/
   in arrival order, optionally on free routes only.
 - **Click empty map** (press and hold on a touch screen) for the stops nearby
   and the reach from that exact point.
-- **Watch the real street** through 798 public CCTV cameras on the network, in
+- **Watch the real street** through 878 public CCTV cameras on the network, in
   live mode only.
 - **Filter and style** by mode and service category, colour lines by current
   frequency, draw speed trails, show accessible stops only, and switch the
@@ -263,8 +263,9 @@ and goes through the same code.
 
 ### Live cameras
 
-- 798 public CCTV cameras: 658 on streets and 140 on toll roads.
-- Most street cameras have published coordinates. 46 are placed from the street
+- 878 public CCTV cameras: 738 on streets and 140 on toll roads (refreshed
+  2026-12-09).
+- Most street cameras have published coordinates. 44 are placed from the street
   named in their stream id, so their position is an estimate, and the card says
   so.
 - Toll cameras join two government sources: BPJT gives positions, Bina Marga
