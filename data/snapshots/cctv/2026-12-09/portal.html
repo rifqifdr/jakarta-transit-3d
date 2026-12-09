@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>CCTV Publik - DKI Jakarta</title>
+
+	<!-- Google tag (gtag.js) -->
+	<script async src="https://www.googletagmanager.com/gtag/js?id=G-KCQ3P7E9RE"></script>
+	<script>
+		window.dataLayer = window.dataLayer || [];
+		function gtag(){dataLayer.push(arguments);}
+		gtag('js', new Date());
+
+		gtag('config', 'G-KCQ3P7E9RE');
+	</script>
+	<style>
+		* { box-sizing: border-box; margin: 0; padding: 0; }
+
+		body {
+			font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+			background: #12151c;
+			color: #e8eaed;
+			min-height: 100vh;
+		}
+
+		header {
+			position: sticky;
+			top: 0;
+			z-index: 10;
+			background: rgba(18, 21, 28, .95);
+			backdrop-filter: blur(6px);
+			padding: 14px 20px;
+			border-bottom: 1px solid #2a2f3a;
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 12px;
+		}
+
+		header h1 {
+			font-size: 18px;
+			font-weight: 600;
+			white-space: nowrap;
+		}
+
+		header h1 span { color: #6ea8fe; }
+
+		#search {
+			flex: 1;
+			min-width: 200px;
+			max-width: 420px;
+			padding: 9px 14px;
+			border-radius: 8px;
+			border: 1px solid #2a2f3a;
+			background: #1b1f29;
+			color: #e8eaed;
+			font-size: 14px;
+			outline: none;
+		}
+
+		#search:focus { border-color: #6ea8fe; }
+
+		#count { font-size: 13px; color: #9aa3b2; margin-left: auto; white-space: nowrap; }
+
+		.grid {
+			display: grid;
+			grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+			gap: 16px;
+			padding: 20px;
+		}
+
+		.card {
+			background: #1b1f29;
+			border: 1px solid #2a2f3a;
+			border-radius: 10px;
+			overflow: hidden;
+		}
+
+		.card-body {
+			position: relative;
+			aspect-ratio: 16 / 9;
+			background: #000;
+		}
+
+		.card-body iframe {
+			width: 100%;
+			height: 100%;
+			border: 0;
+			display: block;
+		}
+
+		.card-footer {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+			padding: 10px 12px;
+		}
+
+		.card-footer .title {
+			font-size: 13px;
+			line-height: 1.4;
+			overflow: hidden;
+			display: -webkit-box;
+			-webkit-line-clamp: 2;
+			-webkit-box-orient: vertical;
+		}
+
+		.card-footer .badge {
+			flex-shrink: 0;
+			font-size: 11px;
+			font-weight: 600;
+			padding: 3px 8px;
+			border-radius: 999px;
+			background: #25304a;
+			color: #6ea8fe;
+		}
+
+		.btn-fs {
+			flex-shrink: 0;
+			background: none;
+			border: 1px solid #2a2f3a;
+			border-radius: 6px;
+			color: #9aa3b2;
+			padding: 4px 8px;
+			cursor: pointer;
+			font-size: 13px;
+		}
+
+		.btn-fs:hover { color: #e8eaed; border-color: #6ea8fe; }
+
+		.card.is-hidden { display: none; }
+
+		.empty {
+			display: none;
+			text-align: center;
+			color: #9aa3b2;
+			padding: 60px 20px;
+		}
+
+		.loading {
+			display: none;
+			text-align: center;
+			color: #9aa3b2;
+			padding: 60px 20px;
+			font-size: 14px;
+		}
+
+		.loading.on { display: block; }
+
+		.spinner {
+			width: 36px;
+			height: 36px;
+			margin: 0 auto 12px;
+			border: 3px solid #2a2f3a;
+			border-top-color: #6ea8fe;
+			border-radius: 50%;
+			animation: spin .8s linear infinite;
+		}
+
+		@keyframes spin { to { transform: rotate(360deg); } }
+
+		.search-form { flex: 1; min-width: 200px; max-width: 420px; display: flex; }
+
+		#search { width: 100%; font-family: inherit; }
+
+		.pagination {
+			display: flex;
+			justify-content: center;
+			align-items: center;
+			gap: 6px;
+			padding: 4px 20px 28px;
+			flex-wrap: wrap;
+		}
+
+		.pagination .page-btn {
+			min-width: 36px;
+			padding: 7px 10px;
+			border-radius: 8px;
+			border: 1px solid #2a2f3a;
+			background: #1b1f29;
+			color: #e8eaed;
+			font-size: 13px;
+			text-align: center;
+			cursor: pointer;
+			font-family: inherit;
+		}
+
+		.pagination .page-btn:hover:not(:disabled) { border-color: #6ea8fe; }
+
+		.pagination .page-btn.active {
+			background: #6ea8fe;
+			border-color: #6ea8fe;
+			color: #12151c;
+			font-weight: 600;
+			cursor: default;
+		}
+
+		.pagination .page-btn:disabled {
+			opacity: .4;
+			cursor: not-allowed;
+		}
+	</style>
+</head>
+<body>
+
+<header>
+	<h1>CCTV Publik <span>DKI Jakarta</span></h1>
+	<form id="search-form" class="search-form" autocomplete="off">
+		<input type="text" id="search" placeholder="Cari nama lokasi / ID site...">
+	</form>
+	<div id="count"></div>
+</header>
+
+<div class="grid" id="grid"></div>
+
+<div class="loading" id="loading"><div class="spinner"></div>Memuat CCTV...</div>
+
+<div class="empty" id="empty">Tidak ada CCTV yang cocok dengan pencarian.</div>
+
+<div id="pagination-container"></div>
+
+<script>
+	// Endpoint ikut host/port yang dipakai browser, bukan baseURL dari config
+	var ENDPOINT = window.location.origin + window.location.pathname.replace(/\/+$/, '') + '/data';
+	var grid = document.getElementById('grid');
+	var pagContainer = document.getElementById('pagination-container');
+	var countEl = document.getElementById('count');
+	var emptyEl = document.getElementById('empty');
+	var form = document.getElementById('search-form');
+	var search = document.getElementById('search');
+	var loadingEl = document.getElementById('loading');
+
+	var state = { q: '', page: 1 };
+	var abortCtl = null;
+
+	function load() {
+		if (abortCtl) abortCtl.abort();
+		abortCtl = new AbortController();
+
+		grid.innerHTML = '';
+		pagContainer.innerHTML = '';
+		emptyEl.style.display = 'none';
+		loadingEl.classList.add('on');
+
+		var params = new URLSearchParams({ q: state.q, page: state.page });
+
+		fetch(ENDPOINT + '?' + params.toString(), { signal: abortCtl.signal })
+			.then(function (res) { return res.json(); })
+			.then(function (data) {
+				loadingEl.classList.remove('on');
+				grid.innerHTML = data.cards;
+				pagContainer.innerHTML = data.pagination;
+				countEl.textContent = data.count;
+				emptyEl.textContent = 'Tidak ada CCTV yang cocok dengan pencarian.';
+				emptyEl.style.display = data.total === 0 ? 'block' : 'none';
+			})
+			.catch(function (err) {
+				if (err.name !== 'AbortError') {
+					loadingEl.classList.remove('on');
+					emptyEl.textContent = 'Gagal memuat data. Coba refresh halaman.';
+					emptyEl.style.display = 'block';
+					console.error(err);
+				}
+			});
+	}
+
+	pagContainer.addEventListener('click', function (e) {
+		var btn = e.target.closest('.page-btn');
+		if (!btn || btn.disabled) return;
+		state.page = parseInt(btn.getAttribute('data-page'), 10);
+		load();
+		window.scrollTo({ top: 0, behavior: 'smooth' });
+	});
+
+	form.addEventListener('submit', function (e) {
+		e.preventDefault();
+		state.q = search.value.trim();
+		state.page = 1;
+		load();
+	});
+
+	var debounceTimer;
+	search.addEventListener('input', function () {
+		clearTimeout(debounceTimer);
+		debounceTimer = setTimeout(function () {
+			state.q = search.value.trim();
+			state.page = 1;
+			load();
+		}, 400);
+	});
+
+	load();
+
+	function toggleFullscreen(btn) {
+		var body = btn.closest('.card').querySelector('.card-body');
+		if (document.fullscreenElement) {
+			document.exitFullscreen();
+		} else {
+			body.requestFullscreen();
+		}
+	}
+</script>
+
+</body>
+</html>

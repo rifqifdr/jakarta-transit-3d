@@ -27,7 +27,9 @@
  * layer whose whole claim is that it shows you the network. The radius is the
  * same 400 m the walk table uses.
  */
-const HOST = 'https://cctv-jsc.balitower.co.id:8011',
+// Where the geolocated streams play from now. Must match the ingest
+// adapter's STREAM_HOST, or the build ships URLs the probe never asked about.
+const HOST = 'https://jakcctv.jakarta.go.id',
     PORTAL_HOST = 'https://dki-jkt.balitower.co.id:7028',
 
     MAX_STOP_DISTANCE_M = 400,
@@ -129,14 +131,26 @@ function pointsAlong(elements, name) {
     return points.sort((a, b) => a[axis] - b[axis]);
 }
 
-/** `501844_JKP_DISHUB_JL.-MH.-THAMRIN-C01_CCTV-01` into its parts. */
+/**
+ * `501844_JKP_DISHUB_JL.-MH.-THAMRIN-C01_CCTV-01` into its parts.
+ *
+ * Since late 2026 some sites drop the city and agency and join the device id
+ * with a hyphen — `501968-Simpang-Jl-Nurdin-Raya-C01_CCTV-01`. Those parse too,
+ * with no kota or agency. A stream that matches neither is returned as a bare
+ * place so it reaches the unmapped list by name; skipping it silently is how
+ * two live cameras went missing from the first build after the change.
+ */
 function parsePortalStream(stream) {
-    const match = /^(\d+)_(JK[PSBTU])_([A-Z-]+)_(.+)_CCTV-(\d+)$/.exec(stream);
+    const match = /^(\d+)_(JK[PSBTU])_([A-Z-]+)_(.+)_CCTV-(\d+)$/.exec(stream)
+        || /^(\d+)-()()(.+)_CCTV-(\d+)$/.exec(stream);
 
-    return match && {
+    if (!match) {
+        return {device: null, kota: null, agency: null, place: stream, channel: null};
+    }
+    return {
         device: match[1],
-        kota: match[2],
-        agency: match[3],
+        kota: match[2] || null,
+        agency: match[3] || null,
         place: match[4],
         channel: match[5]
     };
@@ -216,7 +230,10 @@ export default function normaliseCctv({
             lat,
             lon,
             stream: `${HOST}/${stream}/index.m3u8`,
-            preview: `${HOST}/${stream}/preview.jpg`,
+            // No poster: this host answers 404 for preview.jpg, and a 404
+            // poster is a wasted request per card that shows nothing anyway.
+            // The card draws a dark frame until the stream's first one lands.
+            preview: null,
             kind: 'street',
             precision: 'exact',
             stop: nearest.id,
@@ -242,7 +259,7 @@ export default function normaliseCctv({
         for (const stream of portalStreams) {
             const parsed = parsePortalStream(stream);
 
-            if (!parsed || !portalLive.has(stream)) {
+            if (!portalLive.has(stream)) {
                 continue;
             }
             report.portalLive++;
@@ -329,7 +346,7 @@ export default function normaliseCctv({
 
                     // Several cameras genuinely share this pole, so the card can
                     // offer them rather than stacking three pins on one point.
-                    channel: Number(channel)
+                    channel: channel ? Number(channel) : null
                 });
                 report.portalPlaced++;
             }

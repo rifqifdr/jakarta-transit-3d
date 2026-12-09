@@ -9,11 +9,12 @@
  *
  * Three things are fetched, and the third is the awkward one:
  *
- * 1. **The portal page.** Only 50 cameras and no coordinates, but it is the
- *    authoritative statement of which hosts are currently in service.
+ * 1. **The portal.** About fifty cameras and no coordinates, but it is the
+ *    authoritative statement of which hosts are currently in service. Its page
+ *    carried the cards until late 2026; now they come from `/publik/data`.
  * 2. **A coordinate table.** The portal publishes no positions at all, and
- *    there is no official API — `/api/cctv`, `/api/camera` and `/publik/data`
- *    are all 404, and `api.jakarta.go.id` does not resolve. The only source
+ *    there is no official API — `/api/cctv` and `/api/camera` are 404, and
+ *    `api.jakarta.go.id` does not resolve. The only source
  *    tying a stream name to a position is a community mirror of the DKI open
  *    data release, which carries 2,288 of them.
  * 3. **Liveness.** That mirror is old and its host (`cctv.balitower.co.id:80`,
@@ -39,13 +40,31 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..'),
 
     PORTAL = 'https://jakcctv.jakarta.go.id/publik',
 
+    // Where the portal's camera list actually is since late 2026. The page
+    // stopped carrying its cards and became an empty shell that fetches them
+    // from here, eight to a page — so the page alone now lists no cameras at
+    // all, which is how a run on 2026-12-09 came back with zero. It answered
+    // 404 when this adapter was written, which is why the note below says so.
+    PORTAL_LIST = `${PORTAL}/data`,
+
+    // A ceiling on paging, not an expectation: 52 cameras is seven pages. It
+    // only exists so a list that never empties cannot page forever.
+    PORTAL_MAX_PAGES = 40,
+
     // A community mirror of the DKI open data release. Pinned to a commit
     // would be better; the repository publishes no tags and the file has not
     // moved, so the branch is what there is.
     COORDS = 'https://raw.githubusercontent.com/lakuapik/cctv-jakarta/master/data.json',
 
-    // The host serving the geolocated set.
-    STREAM_HOST = 'https://cctv-jsc.balitower.co.id:8011',
+    // The host serving the geolocated set. It was `cctv-jsc.balitower.co.id:8011`
+    // until that name was removed from DNS, by 2026-12-09; the same stream
+    // names now play from the portal's own domain, with the same open CORS
+    // header. Found because the portal's list started carrying a few of them
+    // under this host. A run against the old name fails every probe before it
+    // connects and reports 0 of 2,288 live, all "unreachable" rather than
+    // "decommissioned" — that split is the tell that the host moved, not
+    // the cameras.
+    STREAM_HOST = 'https://jakcctv.jakarta.go.id',
 
     // The portal's *other* host, and the better cameras: Thamrin, Gatot
     // Subroto, S. Parman, Gerbang Pemuda — all on Transjakarta corridors, all
@@ -153,6 +172,53 @@ out center;`;
 }
 
 /**
+ * Portal stream names out of any text that mentions them — the page, a page of
+ * the list endpoint, or both concatenated. The build reads the same files with
+ * the same pattern, so what is probed here is exactly what can be placed there.
+ */
+export function portalStreamsIn(text) {
+    return [...new Set(
+        [...text.matchAll(/dki-jkt\.balitower\.co\.id:7028\/([^"'/\s\\]+)/g)].map(m => m[1])
+    )].sort();
+}
+
+/**
+ * Every page of the portal's camera list, each stored as the source sent it.
+ *
+ * Paging stops at the first page that repeats the one before it, which is
+ * what the endpoint returns past its last page. One file per page so a resumed run
+ * does not refetch, and so the snapshot holds the source's own bytes rather
+ * than a list this adapter assembled out of them.
+ */
+async function fetchPortalList(snap, log) {
+    let text = '',
+        previous = null;
+
+    for (let page = 1; page <= PORTAL_MAX_PAGES; page++) {
+        const name = `portal-list/${String(page).padStart(3, '0')}.json`;
+
+        await snap.getInto(name, `${PORTAL_LIST}?q=&page=${page}`, {retries: 2, timeout: 20000});
+
+        const body = await snap.read(name),
+            cards = JSON.parse(body).cards ?? '';
+
+        // Past the last page the endpoint does not empty — it clamps, and
+        // answers page 8 and page 40 with page 7 again. So a page identical to
+        // the one before is the end. The empty check stays for a list with
+        // nothing in it. Stopping on "no portal-host streams" instead would end
+        // early: the last page can hold only geolocated cameras, which live on
+        // a different host.
+        if (!/<iframe\b/.test(cards) || cards === previous) {
+            break;
+        }
+        text += cards;
+        previous = cards;
+    }
+    log(`portal list: ${portalStreamsIn(text).length} streams`);
+    return text;
+}
+
+/**
  * Stream names out of the coordinate mirror.
  *
  * The file is JavaScript (`var datacctv = [...]`) rather than JSON, and one of
@@ -195,13 +261,27 @@ export default {
         // the TCP level while the media host stayed up throughout. Nothing
         // downstream needs it, so letting it fail the whole harvest would
         // trade the part that works for the part that does not.
-        let portal = 'ok';
+        let portal = 'ok',
+            portalText = '';
 
         try {
             await snap.getInto('portal.html', PORTAL, {retries: 2, timeout: 20000});
+            portalText = await snap.read('portal.html');
         } catch (error) {
             portal = 'unreachable';
             log(`  ! portal unreachable, continuing: ${error.message.slice(0, 60)}`);
+        }
+
+        // The list endpoint is where the cameras are now. Read in addition to
+        // the page rather than instead of it, so the adapter still works on a
+        // portal that goes back to rendering its cards server-side.
+        if (portal === 'ok') {
+            try {
+                portalText += await fetchPortalList(snap, log);
+            } catch (error) {
+                portal = 'list-unreachable';
+                log(`  ! portal list unreachable, continuing: ${error.message.slice(0, 60)}`);
+            }
         }
 
         if (!snap.has('coordinates.json')) {
@@ -266,13 +346,17 @@ export default {
             portalTotal = 0,
             streets = 0;
 
-        if (snap.has('portal.html')) {
-            const html = await snap.read('portal.html'),
-                portalStreams = [...new Set(
-                    [...html.matchAll(/dki-jkt\.balitower\.co\.id:7028\/([^"'/\s]+)/g)].map(m => m[1])
-                )].sort();
+        if (portalText) {
+            const portalStreams = portalStreamsIn(portalText);
 
             portalTotal = portalStreams.length;
+
+            // A portal that answered and named nobody has changed its format
+            // again. Probing an empty list would write an empty liveness file
+            // that a resumed run then trusts, so stop here and say why.
+            if (!portalTotal) {
+                throw new Error('portal answered but named no cameras — its format has changed again');
+            }
 
             if (!snap.has('portal-liveness.json')) {
                 log(`portal streams to probe: ${portalTotal}`);
@@ -300,7 +384,7 @@ export default {
             streets = (await snap.readJson('streets.json')).elements?.length ?? 0;
             log(`street geometry: ${streets} OSM elements`);
         } else {
-            log('  ! no portal.html — skipping the portal cameras entirely');
+            log('  ! portal did not answer — skipping the portal cameras entirely');
         }
 
         return {
@@ -308,7 +392,7 @@ export default {
                 streams: streams.length, live, dead, errors, portal,
                 portalStreams: portalTotal, portalLive, streetElements: streets
             },
-            sources: [PORTAL, COORDS, STREAM_HOST, PORTAL_HOST, OVERPASS],
+            sources: [PORTAL, PORTAL_LIST, COORDS, STREAM_HOST, PORTAL_HOST, OVERPASS],
             notes: [
                 portal === 'ok'
                     ? 'Portal page captured.'
@@ -316,9 +400,14 @@ export default {
                         'normally throughout, so this is the portal alone, not the cameras.',
                 'Flussonic media server: /<stream>/index.m3u8 is HLS, /<stream>/preview.jpg a still, ' +
                     '/<stream>/preview.mp4 a short clip. All send access-control-allow-origin: * with no token.',
-                'No official coordinate API exists — /api/cctv, /api/camera and /publik/data are 404 and ' +
-                    'api.jakarta.go.id does not resolve. Positions come from a community mirror of the DKI ' +
-                    'open data release.',
+                'No official coordinate API exists — /api/cctv and /api/camera are 404 and api.jakarta.go.id ' +
+                    'does not resolve. Positions come from a community mirror of the DKI open data release.',
+                'Since late 2026 the portal page is an empty shell; its cards come from /publik/data?page=N ' +
+                    '(JSON, eight to a page), stored verbatim under portal-list/. That endpoint names streams ' +
+                    'and titles, never positions.',
+                'The geolocated set moved from cctv-jsc.balitower.co.id:8011 (removed from DNS by ' +
+                    '2026-12-09) to jakcctv.jakarta.go.id, same stream names. preview.jpg is 404 there; ' +
+                    'preview.mp4 and the HLS playlists answer.',
                 'The mirror is stale: its own host cctv.balitower.co.id:80 is gone, and only about a third ' +
                     'of its streams still answer on the current host. Hence the probe.',
                 'Dead streams stay in the snapshot with their status. A camera that comes back should not ' +

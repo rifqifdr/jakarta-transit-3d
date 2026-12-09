@@ -1513,10 +1513,24 @@ and the last of them is filtered on a different rule entirely.
 
 | Source | Cameras | Position |
 | --- | --- | --- |
-| `cctv-jsc` — the geolocated set | 612 | published coordinates, `precision: exact` |
-| `dki-jkt` — the portal's own | 46 | inferred from the street name, `precision: estimated` |
+| the geolocated set | 694 | published coordinates, `precision: exact` |
+| `dki-jkt` — the portal's own | 44 | inferred from the street name, `precision: estimated` |
 | BPJT / Bina Marga — the toll roads | 143 | published coordinates, `kind: toll` (JAKAR-55) |
 
+- **The geolocated set's host moved, and the first sign looked like death**
+  (2026-12-09). `cctv-jsc.balitower.co.id:8011` was taken out of DNS and the
+  same stream names now play from `jakcctv.jakarta.go.id`, CORS still open.
+  The probe against the old name reported **0 of 2,288 live** in 58 seconds —
+  but every one was *unreachable*, none *decommissioned*. A camera that is
+  gone answers 404; a host that is gone answers nothing. Read that split before
+  concluding cameras died. On the new host 744 answer, and `preview.jpg` is
+  404, so those cameras ship with no poster.
+- **The portal page is a shell now.** Its cards come from
+  `/publik/data?page=N` — eight a page, and a page past the end repeats the
+  last one rather than coming back empty. The adapter stores each page under
+  `portal-list/`. Some new sites use a hyphenated id with no city or agency
+  (`501968-Simpang-Jl-Nurdin-Raya-C01_CCTV-01`); Nurdin Raya has no entry in
+  `camera-places.json` yet and the build names it as unmapped.
 - **The streams need no proxy and no key.** JakCCTV is a thin wrapper over a
   Flussonic media server that answers `access-control-allow-origin: *` with no
   auth token, so the browser fetches HLS directly. `preview.jpg` and

@@ -303,6 +303,18 @@ async function build() {
 
                 return text ? JSON.parse(text) : null;
             },
+
+            // Since late 2026 the portal page is a shell and its cards arrive
+            // from a paged endpoint, stored one file per page. The page and the
+            // pages together are what the portal said; older snapshots have
+            // only the page, and still build exactly as they did.
+            listDir = join(cctv.dir, 'portal-list'),
+            portalList = existsSync(listDir)
+                ? readdirSync(listDir).sort()
+                    .map(name => JSON.parse(readFileSync(join(listDir, name), 'utf8')).cards ?? '')
+                    .join('\n')
+                : '',
+            portalPage = readIf('portal.html'),
             {cameras, report: cameraReport} = normaliseCctv({
                 coordinates: readFileSync(join(cctv.dir, 'coordinates.json'), 'utf8'),
                 liveness: readdirSync(join(cctv.dir, 'liveness'))
@@ -311,7 +323,7 @@ async function build() {
 
                 // The portal half is optional: its page is fetched best-effort
                 // and has gone dark once already.
-                portalHtml: readIf('portal.html'),
+                portalHtml: portalPage === null ? null : portalPage + portalList,
                 portalLiveness: jsonIf('portal-liveness.json') ?? [],
                 streets: jsonIf('streets.json'),
                 places: existsSync(PLACES_FILE)
